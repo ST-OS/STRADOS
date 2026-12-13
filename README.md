@@ -18,7 +18,7 @@ means it drops into an existing install instead of asking you to migrate one.
 - **License:** GPL-3.0-or-later, like LarpCity and the original `larp`.
 
 STRADOS was put together by **ST-OS** (project owner) with an AI engineering
-agent running **DeepSeek V4.1 Flash** in **OpenCode**. That agent wrote the
+agent running **DeepSeek V4.1 Flash Free** in **OpenCode**. That agent wrote the
 changes, the build and benchmark tooling and the documentation in this
 repository. The full attribution is in [CREDITS.md](CREDITS.md).
 
@@ -234,7 +234,7 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to j
 
 ### STRADOS Engineering
 - **ST-OS** ([github.com/ST-OS](https://github.com/ST-OS)) — project owner: requirements, target hardware, in-game validation and release direction.
-- **DeepSeek V4.1 Flash** (DeepSeek), run in **OpenCode** — the AI engineering agent that wrote the STRADOS source changes, the build and benchmark tooling and the documentation. See [CREDITS.md](CREDITS.md) for the per-change list.
+- **DeepSeek V4.1 Flash Free** (DeepSeek), run in **OpenCode** - the AI engineering agent that wrote the STRADOS source changes, the build and benchmark tooling and the documentation. See [CREDITS.md](CREDITS.md) for the per-change list.
 
 ### Upstream Foundations
 - **CNF (`larp` commit `1c2a608`, `GPL-3.0-or-later`)** — original `larp` base preserved untouched on the [`stock-original`](https://github.com/larpcity/larp/tree/stock-original) branch.

@@ -93,7 +93,7 @@ STRADOS is GPL-3.0-or-later, like LarpCity and the original `larp`. See
 
 - **ST-OS** — project owner: requirements, target hardware, in-game
   validation and release direction.
-- **DeepSeek V4.1 Flash** (DeepSeek) — AI model behind the engineering agent,
+- **DeepSeek V4.1 Flash Free** (DeepSeek) - AI model behind the engineering agent,
   run in **OpenCode**: the STRADOS source changes in this changelog,
   `tools/build-strados.ps1`, `tools/ab-run.ps1`, `tools/benchmark-report.ps1`,
   the performance notes and the repository setup.

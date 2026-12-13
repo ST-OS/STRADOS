@@ -12,7 +12,7 @@ due.
 
 ## Engineering
 
-- **DeepSeek V4.1 Flash** (DeepSeek) — the AI model behind the engineering
+- **DeepSeek V4.1 Flash Free** (DeepSeek) - the AI model behind the engineering
   agent. The agent ran in **OpenCode** (the coding-agent harness) and produced
   the STRADOS source changes and the work around them:
   - compared LarpCity `main` with VODKA v0.7.0 at source level and selected the
