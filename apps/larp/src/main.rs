@@ -89,6 +89,42 @@ static HEAP: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[global_allocator]
 static HEAP: larp_gpu::Counting<mimalloc::MiMalloc> = larp_gpu::Counting(mimalloc::MiMalloc);
 
+/// mimalloc commit tuning, taken from VODKA v0.7.0 (which credits DarlingLucia
+/// `03ad2d8` on the MiniXS v2.1 base): purge freed pages after 200 ms instead
+/// of v3's 1000 ms and commit page memory on demand, part of the lower commit
+/// charge of DarlingLucia's v2.1.1 low-spec preset. On an 8 GB card that is
+/// less standing commit to page out, so a long session keeps more of the
+/// layer's hot memory resident.
+///
+/// Enum ids of `mi_option_e` in the mimalloc v3 the `mimalloc` 0.1.52 /
+/// `libmimalloc-sys` 0.1.49 crates build (their default; no `v2` feature
+/// here), checked against `c_src/mimalloc/v3/include/mimalloc.h`:
+/// `mi_option_purge_delay` = 15, `mi_option_page_commit_on_demand` = 40.
+/// Recheck both when bumping `libmimalloc-sys`.
+#[cfg(windows)]
+const MI_OPTION_PURGE_DELAY: i32 = 15;
+#[cfg(windows)]
+const MI_OPTION_PAGE_COMMIT_ON_DEMAND: i32 = 40;
+
+#[cfg(windows)]
+unsafe extern "C" {
+    // Exported by the mimalloc library the `mimalloc` crate links (without
+    // its `extended` feature the binding is not re-exported).
+    fn mi_option_set_default(option: i32, value: std::ffi::c_long);
+}
+
+/// Sets mimalloc's defaults (the tuning above). Defaults only: a
+/// `MIMALLOC_PURGE_DELAY` / `MIMALLOC_PAGE_COMMIT_ON_DEMAND` environment
+/// variable marks its option initialised and still wins.
+#[cfg(windows)]
+fn tune_allocator() {
+    // SAFETY: writes mimalloc's option table for valid v3 option ids only.
+    unsafe {
+        mi_option_set_default(MI_OPTION_PURGE_DELAY, 200);
+        mi_option_set_default(MI_OPTION_PAGE_COMMIT_ON_DEMAND, 1);
+    }
+}
+
 #[derive(Parser)]
 #[command(
     name = "larp",
@@ -299,6 +335,8 @@ fn parse_budget_mb(value: &str) -> Result<u64, String> {
 }
 
 fn main() -> Result<()> {
+    #[cfg(windows)]
+    tune_allocator();
     agility::choose();
     larp_core::logging::init();
     larp_tracy::thread_name("larp-main");

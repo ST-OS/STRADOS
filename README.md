@@ -1,3 +1,29 @@
+# STRADOS
+
+**STRADOS** is a performance fork of **LarpCity** (which is itself a modified
+version of VIctory). It runs an Xbox Series title natively on Windows from
+files you supply, and it exists to be faster than the build it forked: fewer
+late frames, a tighter frame-pacing wait, and a release binary compiled as one
+whole program for AVX2-class CPUs.
+
+STRADOS keeps LarpCity's compatibility surface on purpose: the executable is
+still `larp.exe`, the folder is still `Larp\`, `settings.ini` and every
+`LARP_*` variable are unchanged, and mods load from `mods\` as before. That
+means it drops into an existing install instead of asking you to migrate one.
+
+- **What changed, and why:** [CHANGELOG.md](CHANGELOG.md)
+- **Build a release:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-strados.ps1`
+- **Measure a run:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -Log <play.log>`
+- **License:** GPL-3.0-or-later, like LarpCity and the original `larp`.
+
+The rest of this README is LarpCity's documentation, kept intact because the
+setup, folders, controls, environment variables and troubleshooting all still
+apply. Where it says "LarpCity", read "this layer": STRADOS identifies itself
+in its log banner and window caption, and reports its build through the same
+`LARP_BUILD` mechanism.
+
+---
+
 # LarpCity (`larp`)
 
 [![CI](https://github.com/larpcity/larp/actions/workflows/ci.yml/badge.svg)](https://github.com/larpcity/larp/actions/workflows/ci.yml)

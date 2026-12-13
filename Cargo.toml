@@ -69,9 +69,17 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Across crates: every title call enters `larp-hle` and crosses into
-# `larp-gpu`, and without this nothing is inlined over that line.
-lto = "thin"
+# STRADOS: whole-program Fat LTO (VODKA v0.7.0's release profile) instead of
+# thin LTO. Every title call enters `larp-hle` and crosses into `larp-gpu`;
+# fat LTO lets LLVM inline and const-fold across that boundary instead of
+# per-CGU summaries, at the cost of a longer link.
+lto = "fat"
+# STRADOS: one code generation unit for the whole program. With thin LTO
+# this only lengthened the build; with fat LTO it is what lets LLVM see all
+# of a crate at once, and combined with `target-cpu=x86-64-v3`
+# (`tools/build-strados.ps1`) it is the configuration VODKA benchmarks.
+# Long build, faster binary: the release build is not the inner loop.
+codegen-units = 1
 
 # The development build: release code generation plus the `diagnostics`
 # feature (`cargo build --profile diag -p larp --features diagnostics`),

@@ -24,6 +24,49 @@ const ORIGIN: u32 = 0;
 /// frame early).
 const TOKEN_ON_TIMEOUT: u32 = 2;
 const SIXTIETH: Duration = Duration::from_micros(16_667);
+/// Final spin-wait margin before a frame-wait deadline (`1.5 ms`), from
+/// VODKA v0.7.0 (`crates/larp-gpu/src/frame.rs`): Windows `sleep()` overshoots
+/// its deadline by roughly 0.5–1.5 ms, which at a 30/40/60 FPS cap turns
+/// every paced frame into a late one. Sleep only up to this margin before the
+/// deadline and spin the tail, so the wait ends on the tick instead of after
+/// it.
+///
+/// STRADOS keeps Larp's cap and even-pacing logic around it: only the wait
+/// itself changes.
+const SPIN_MARGIN: Duration = Duration::from_micros(1500);
+
+/// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps everything
+/// but the [`SPIN_MARGIN`] tail and spins the rest.
+fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
+    if wait.is_zero() {
+        return (Duration::ZERO, Duration::ZERO);
+    }
+    if wait > SPIN_MARGIN {
+        (wait - SPIN_MARGIN, SPIN_MARGIN)
+    } else {
+        (Duration::ZERO, wait)
+    }
+}
+
+/// Hybrid sleep + spin wait: returns at once for a zero wait, sleeps the
+/// coarse part, then spins to the deadline. A deadline that cannot be
+/// represented (a `Duration::MAX` wait) falls back to a plain sleep.
+fn sleep_then_spin(wait: Duration) {
+    if wait.is_zero() {
+        return;
+    }
+    let Some(deadline) = Instant::now().checked_add(wait) else {
+        std::thread::sleep(wait);
+        return;
+    };
+    let (coarse, _) = sleep_spin_split(wait);
+    if !coarse.is_zero() {
+        std::thread::sleep(coarse);
+    }
+    while Instant::now() < deadline {
+        std::hint::spin_loop();
+    }
+}
 
 struct Clock {
     start: Instant,
@@ -220,10 +263,10 @@ pub(crate) extern "system" fn wait(
     }
     crate::framewaits::slept(wait.min(limit).as_micros() as u64);
     let hr = if wait > limit {
-        std::thread::sleep(limit);
+        sleep_then_spin(limit);
         TIMEOUT
     } else {
-        std::thread::sleep(wait);
+        sleep_then_spin(wait);
         last(kind).fetch_max(tick, Ordering::Relaxed);
         if even {
             // The begin kept on the even schedule when on time (the sleep's few hundred
@@ -322,5 +365,37 @@ mod tests {
         set_cap(0);
         assert_eq!(interval(), Some(Duration::from_micros(33_333)));
         *clock() = None;
+    }
+
+    #[test]
+    fn the_spin_tail_stays_within_the_margin_and_keeps_zero_overhead() {
+        // A short wait is all tail: no sleep, but still a real wait.
+        assert_eq!(sleep_spin_split(Duration::ZERO), (Duration::ZERO, Duration::ZERO));
+        assert_eq!(
+            sleep_spin_split(Duration::from_micros(500)),
+            (Duration::ZERO, Duration::from_micros(500))
+        );
+        assert_eq!(
+            sleep_spin_split(SPIN_MARGIN),
+            (Duration::ZERO, SPIN_MARGIN)
+        );
+        assert_eq!(
+            sleep_spin_split(SPIN_MARGIN + Duration::from_micros(1)),
+            (Duration::from_micros(1), SPIN_MARGIN)
+        );
+        assert_eq!(
+            sleep_spin_split(SIXTIETH),
+            (SIXTIETH - SPIN_MARGIN, SPIN_MARGIN)
+        );
+
+        // Zero returns at once, and a one-millisecond wait is bounded.
+        let start = Instant::now();
+        sleep_then_spin(Duration::ZERO);
+        assert!(start.elapsed() < Duration::from_millis(2));
+        let start = Instant::now();
+        sleep_then_spin(Duration::from_millis(1));
+        let elapsed = start.elapsed();
+        assert!(elapsed >= Duration::from_millis(1), "{elapsed:?}");
+        assert!(elapsed < Duration::from_millis(50), "{elapsed:?}");
     }
 }
