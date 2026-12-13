@@ -10,8 +10,8 @@ much as in the source:
   * `target-cpu=x86-64-v3` (AVX2/FMA/BMI2), set here rather than in
     `.cargo/config.toml` so a plain `cargo build` still runs on older CPUs.
   * `lto = "fat"` and `codegen-units = 1` from `Cargo.toml`'s release profile.
-  * `LARP_BUILD` names the release, which the log banner, the window caption
-    and `--version` report.
+  * `LARP_BUILD` names the release, which the log banner and the window
+    caption report (`--version` prints the CLI package version, `larp 0.1.0`).
 
 The binary keeps the name `larp.exe` on purpose. LarpCity's install layout,
 its `LARP_*` variables, the NVIDIA profile it writes, the packaged-folder

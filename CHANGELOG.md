@@ -25,15 +25,19 @@ The source baseline of the first release is LarpCity commit `4e569df6`
   the frame path changes. It also isolates the spin's effect in an A/B run.
 - Tests cover the split points (`0`, `< 1.5 ms`, exactly 1.5 ms, `> 1.5 ms`,
   one 60 Hz interval) and that a zero wait returns at once.
+- Measured on the development machine (500 waits per variant, three runs): a
+  plain 60 Hz `Sleep` returns a median **318 µs** late (p99 558 µs), the spin
+  tail a median **1 µs** (p99 2 µs). See
+  [docs/measured-results.md](docs/measured-results.md).
 
 ### Build
 
 - **Fat LTO** in the release profile instead of thin LTO (VODKA v0.7.0 builds
-  this way). Every title call crosses `larp-hle` → `larp-gpu`; whole-program
-  LTO lets LLVM inline and fold across that line instead of working from
-  per-CGU summaries.
-- **`codegen-units = 1`**, which is what makes fat LTO see a whole crate at
-  once. The build is slower; the binary is the one that runs.
+  this way). Every title call crosses `larp-hle` → `larp-gpu`; fat LTO merges
+  the IR and optimizes the whole program, where thin LTO has to work from
+  per-module summaries.
+- **`codegen-units = 1`**: no pre-LTO partition boundaries are left for the
+  optimizer to respect. The build is slower; the binary is the one that runs.
 - `tools/build-strados.ps1` builds with **`target-cpu=x86-64-v3`** (AVX2,
   FMA, BMI2 — Haswell 2013 and Zen 1 and newer), sets `LARP_BUILD`, and
   copies the result to `dist/STRADOS/bin`. The flag stays in the script, not
@@ -45,6 +49,10 @@ The source baseline of the first release is LarpCity commit `4e569df6`
 - `tools/benchmark-report.ps1` turns those archived logs into median FPS,
   10th-percentile FPS and p95/p99 frame time, and prints the delta against a
   baseline.
+- The release binary is **23,433,728 bytes**, 21.7% smaller than the same
+  source built with thin LTO (29,920,256 bytes). Offline shader translation
+  is unchanged within run-to-run noise; the build changes target the running
+  title, not that batch.
 
 ### Memory
 

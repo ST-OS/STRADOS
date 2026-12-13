@@ -1,0 +1,116 @@
+# STRADOS measured results
+
+These are measurements from the development machine. They say what was
+measured, how, and what is still missing. They are not a promise about another
+PC: a GPU-bound scene stays GPU-bound.
+
+## Machine and builds
+
+| | |
+|---|---|
+| CPU | AMD Ryzen 7 5700G, 8 cores / 16 threads |
+| GPU | NVIDIA GeForce RTX 3060 Ti 8 GB, driver 617.14 (`32.0.16.1714`) |
+| RAM | 64 GB |
+| OS | Windows 11 Pro, build 26200 |
+| Timer | 1 ms (`timeBeginPeriod(1)`, raised by the runtime) |
+| Baseline | LarpCity `4e569df6`, thin LTO, `target-cpu=x86-64-v3`, 29,920,256 bytes, SHA-256 `93F09386B7CD3559E5F3F87FFE96AFF6BDA6E1C35FF612AA140383A05DEEDD44` |
+| STRADOS | source `a161624b`, fat LTO, `codegen-units=1`, `target-cpu=x86-64-v3`, 23,433,728 bytes, SHA-256 `5DBCF6D04213E30136F67170CF23EFA1207C9326BAD00DBF4F47EBF5E8519B17` |
+
+The two binaries differ by the STRADOS source changes and the release profile.
+Both were built on this machine with the same Rust toolchain and the same
+`target-cpu`; the baseline is not the installed v1.3.0 release.
+
+## Frame-wait lateness (the spin tail)
+
+This is the change with a direct, repeatable measurement. The test waits for
+500 frames at 60 Hz (`16.667 ms`) with a plain sleep and 500 times with the
+hybrid sleep + 1.5 ms spin, and records how late each wait returns:
+`elapsed - requested wait`, in microseconds. The runtime's 1 ms timer is raised
+for the test, as it is in a real session.
+
+```powershell
+cargo test -p larp-gpu --lib frame_wait_overshoot_benchmark -- --ignored --nocapture
+```
+
+Three consecutive runs on the machine above:
+
+| Run | Wait | Median | p95 | p99 | Max |
+|---|---|---:|---:|---:|---:|
+| 1 | plain `Sleep` | 317 µs | 502 µs | 558 µs | 789 µs |
+| 1 | STRADOS spin tail | 1 µs | 2 µs | 3 µs | 134 µs |
+| 2 | plain `Sleep` | 319 µs | 497 µs | 540 µs | 716 µs |
+| 2 | STRADOS spin tail | 1 µs | 2 µs | 2 µs | 4 µs |
+| 3 | plain `Sleep` | 318 µs | 527 µs | 576 µs | 670 µs |
+| 3 | STRADOS spin tail | 1 µs | 2 µs | 2 µs | 119 µs |
+
+At 60 Hz the plain wait gives back about **0.32 ms late on a median frame**
+and **0.55 ms late at p99**. The spin tail returns within a few microseconds;
+the occasional 100–134 µs maximum is the thread being scheduled away, still
+well below the plain sleep's worst case. On a 16.667 ms interval that is about
+1.9% of the frame returned to the median frame and 3.3% at p99.
+
+What this should look like in a play log: lower p95/p99 "times between
+presents" at a 30/40/60 cap, and fewer late frames. Median FPS only moves when
+the frame was waiting on the CPU rather than the GPU.
+
+The test is `#[ignore]`d so it does not run in CI; it takes about 17 seconds
+and its numbers belong to the machine that ran it.
+
+## Binary size and startup
+
+| | Baseline | STRADOS | Change |
+|---|---:|---:|---:|
+| `larp.exe` size | 29,920,256 B | 23,433,728 B | -6,486,528 B (-21.7%) |
+| `larp.exe --version`, 20 runs | 20.0 ms mean | 18.9 ms mean | -1.1 ms |
+
+The smaller binary is fat LTO removing code no reachable path uses. The
+startup difference is small and noisy; it is recorded for completeness, not
+claimed as a feature.
+
+## Offline shader translation
+
+`larp.exe translate E:\Xbox\shaders.rpf --jobs 8` on the same shader input,
+three interleaved runs each (the first baseline run was a warm-up and is
+included; no shader cache is involved):
+
+| Run | Baseline (s) | STRADOS (s) |
+|---|---:|---:|
+| 1 | 245.97 | 241.63 |
+| 2 | 247.11 | 245.07 |
+| 3 | 244.38 | 248.65 |
+| Median | 245.97 | 245.07 |
+| Mean | 245.82 | 245.12 |
+
+The medians differ by 0.9 s (-0.4%), inside the 2.7–7.0 s spread between runs.
+**The build flags do not measurably change the offline translator.** That is
+expected: the translator is its own CPU-bound batch, while the release changes
+target the frame path, cross-crate calls in the running title and memory
+pressure during a long session. This result is kept here so the claim is not
+overstated.
+
+## Still to measure: in-game A/B
+
+The frame-wait test proves the mechanism, not the final frame rate. The
+in-game comparison still needs the same route played on both builds:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\ab-run.ps1 `
+  -Exe D:\Games\STRADOS-baseline\baseline-larp.exe -Label baseline-1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\ab-run.ps1 `
+  -Exe D:\Games\STRADOS\dist\STRADOS\bin\larp.exe -Label strados-1
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 `
+  -Baseline E:\STRADOS\logs\play-baseline-1.log `
+  -Log E:\STRADOS\logs\play-strados-1.log
+```
+
+Run three interleaved pairs, ideally once on a dense CPU scene and once on a
+GPU-bound vista or drive. The report separates median/mean FPS (the headline),
+10th-percentile and minimum FPS (what a busy street feels like) and the
+p95/p99 present spacing (where the spin tail should show up even when average
+FPS is flat). `MedianDraws` and `MedianBusy` are the sanity check that both
+runs rendered the same scene.
+
+Until those runs exist, the honest claim is: the frame wait is measurably
+tighter, the binary is 21.7% smaller, and the in-game FPS effect is unproven on
+this hardware.

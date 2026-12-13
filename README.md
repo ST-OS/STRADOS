@@ -12,6 +12,7 @@ still `larp.exe`, the folder is still `Larp\`, `settings.ini` and every
 means it drops into an existing install instead of asking you to migrate one.
 
 - **What changed, and why:** [CHANGELOG.md](CHANGELOG.md)
+- **Measured results:** [docs/measured-results.md](docs/measured-results.md)
 - **Build a release:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-strados.ps1`
 - **Measure a run:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -Log <play.log>`
 - **License:** GPL-3.0-or-later, like LarpCity and the original `larp`.
@@ -230,6 +231,10 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)** for PR rules, CI checks, and how to j
 ---
 
 ## Credits, Contributors & License
+
+### STRADOS Engineering
+- **ST-OS** ([github.com/ST-OS](https://github.com/ST-OS)) — project owner: requirements, target hardware, in-game validation and release direction.
+- **DeepSeek V4.1 Flash** (DeepSeek), run in **OpenCode** — the AI engineering agent that wrote the STRADOS source changes, the build and benchmark tooling and the documentation. See [CREDITS.md](CREDITS.md) for the per-change list.
 
 ### Upstream Foundations
 - **CNF (`larp` commit `1c2a608`, `GPL-3.0-or-later`)** — original `larp` base preserved untouched on the [`stock-original`](https://github.com/larpcity/larp/tree/stock-original) branch.

@@ -1,7 +1,9 @@
 # STRADOS performance notes
 
 This is how STRADOS is measured, what the first release changes, and what the
-machine has to look like for a comparison to mean anything.
+machine has to look like for a comparison to mean anything. The numbers from
+the development machine, including the frame-wait benchmark, are in
+[measured-results.md](measured-results.md).
 
 ## What the first release changes
 
@@ -9,7 +11,7 @@ machine has to look like for a comparison to mean anything.
 |---|---|---|
 | Frame wait sleeps to `deadline - 1.5 ms`, then spins (VODKA v0.7.0) | `crates/larp-gpu/src/frame.rs` | Present spacing at a capped frame rate: fewer late frames, lower p95/p99 frame time |
 | Fat LTO instead of thin LTO (VODKA v0.7.0 release profile) | `Cargo.toml` | CPU-side frame preparation: title calls cross `larp-hle` → `larp-gpu` and can now inline across that line |
-| `codegen-units = 1` | `Cargo.toml` | Same; one LLVM module per crate for fat LTO to see |
+| `codegen-units = 1` | `Cargo.toml` | Same; no pre-LTO partition boundaries are left to respect |
 | `target-cpu=x86-64-v3` | `tools/build-strados.ps1` | AVX2/FMA/BMI2 in the layer's own hot loops, hashing, copies and math |
 | mimalloc purge 200 ms + commit-on-demand (VODKA, DarlingLucia) | `apps/larp/src/main.rs` | Commit charge and paging in long sessions, most visible on 8 GB cards |
 

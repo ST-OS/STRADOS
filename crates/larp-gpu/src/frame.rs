@@ -425,4 +425,58 @@ mod tests {
         assert!(elapsed >= Duration::from_millis(1), "{elapsed:?}");
         assert!(elapsed < Duration::from_millis(50), "{elapsed:?}");
     }
+
+    /// Measures how late a 60 Hz wait returns with a plain sleep and with the
+    /// spin tail, at the 1 ms timer the runtime raises. Ignored by default: it
+    /// takes about 17 s and its numbers belong to the machine that ran it.
+    ///
+    /// `cargo test --release -p larp-gpu --lib frame_wait_overshoot -- --ignored --nocapture`
+    #[test]
+    #[ignore = "timing benchmark; run explicitly with --ignored --nocapture"]
+    fn frame_wait_overshoot_benchmark() {
+        #[cfg(windows)]
+        #[link(name = "winmm")]
+        unsafe extern "system" {
+            fn timeBeginPeriod(period: u32) -> u32;
+            fn timeEndPeriod(period: u32) -> u32;
+        }
+        #[cfg(windows)]
+        let raised = unsafe { timeBeginPeriod(1) == 0 };
+        assert!(spin_wait(), "run without LARP_SPIN_WAIT=0");
+
+        fn percentile(values: &[u64], p: usize) -> u64 {
+            let mut sorted = values.to_vec();
+            sorted.sort_unstable();
+            let index = (p * sorted.len() / 100).min(sorted.len() - 1);
+            sorted[index]
+        }
+
+        let wait = SIXTIETH;
+        let mut plain = Vec::with_capacity(500);
+        let mut spin = Vec::with_capacity(500);
+        for _ in 0..500 {
+            let start = Instant::now();
+            std::thread::sleep(wait);
+            plain.push(start.elapsed().saturating_sub(wait).as_micros() as u64);
+            let start = Instant::now();
+            sleep_then_spin(wait);
+            spin.push(start.elapsed().saturating_sub(wait).as_micros() as u64);
+        }
+        #[cfg(windows)]
+        if raised {
+            unsafe { timeEndPeriod(1) };
+        }
+
+        for (name, values) in [("plain sleep", &plain), ("spin tail", &spin)] {
+            let late = values.iter().filter(|&&us| us >= 1000).count();
+            println!(
+                "{name}: overshoot us, median {} p95 {} p99 {} max {}; >1 ms: {late}/{}",
+                percentile(values, 50),
+                percentile(values, 95),
+                percentile(values, 99),
+                values.iter().max().unwrap(),
+                values.len()
+            );
+        }
+    }
 }
