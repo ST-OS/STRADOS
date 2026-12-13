@@ -82,10 +82,10 @@ STRADOS is GPL-3.0-or-later, like LarpCity and the original `larp`. See
 
 - **ST-OS** — project owner: requirements, target hardware, in-game
   validation and release direction.
-- **DeepSeek V4.1 Flash** (DeepSeek) — AI engineering agent: the STRADOS
-  source changes in this changelog, `tools/build-strados.ps1`,
-  `tools/ab-run.ps1`, `tools/benchmark-report.ps1`, the performance notes and
-  the repository setup.
+- **DeepSeek V4.1 Flash** (DeepSeek) — AI model behind the engineering agent,
+  run in **OpenCode**: the STRADOS source changes in this changelog,
+  `tools/build-strados.ps1`, `tools/ab-run.ps1`, `tools/benchmark-report.ps1`,
+  the performance notes and the repository setup.
 
 - LarpCity — https://github.com/larpcity/larp (the base of this fork)
 - VODKA by skuza — https://github.com/skuza-oss/vodka (frame-wait spin tail,
