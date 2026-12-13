@@ -43,14 +43,16 @@ fn flavor(build: &str) -> &'static str {
         "Linux build"
     } else if has("nv") || has("nvidia") {
         "NVIDIA build"
+    } else if name.starts_with("v0.") {
+        "STRADOS performance fork of LarpCity"
     } else {
         "release line not named by the build"
     }
 }
 
-/// `larp ...`: the build's name, its release line and its commit.
+/// `STRADOS ...`: the build's name, its release line and its commit.
 fn larp_line(build: &str, commit: &str) -> String {
-    format!("larp           build {build} ({}), commit {commit}", flavor(build))
+    format!("STRADOS        build {build} ({}), commit {commit}", flavor(build))
 }
 
 /// `exe ...`: the program's size and SHA-256, to compare with a release's
@@ -375,6 +377,7 @@ mod tests {
         assert_eq!(flavor("nv-v1.1.9"), "NVIDIA build");
         assert_eq!(flavor("v1.1.8-NVIDIA"), "NVIDIA build");
         assert_eq!(flavor("dev"), "a development build, not a release");
+        assert_eq!(flavor("v0.1.0"), "STRADOS performance fork of LarpCity");
         // No guess where the name does not say: `v1.2.6-rc.2` is not "an NVIDIA build".
         assert_eq!(flavor("v1.2.6-rc.2"), "release line not named by the build");
         // A word inside another is not the word.
@@ -400,7 +403,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "larp           build v1.3.0-amd (AMD build), commit 0123456789ab",
+                "STRADOS        build v1.3.0-amd (AMD build), commit 0123456789ab",
                 "exe            larp.exe 3 bytes, SHA-256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
                 "os             Windows 10.0 build 26100",
                 "cpu            AMD Ryzen 7 7800X3D 8-Core Processor, 16 logical processors",
@@ -441,7 +444,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "larp           build dev (a development build, not a release), commit unknown",
+                "STRADOS        build dev (a development build, not a release), commit unknown",
                 "exe            larp.exe could not be read for its SHA-256",
                 "os             version unknown",
                 "cpu            model unknown",
