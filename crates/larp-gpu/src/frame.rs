@@ -35,6 +35,29 @@ const SIXTIETH: Duration = Duration::from_micros(16_667);
 /// itself changes.
 const SPIN_MARGIN: Duration = Duration::from_micros(1500);
 
+/// `LARP_SPIN_WAIT=0` (or `off`/`false`): pace with a plain sleep again, as
+/// LarpCity does. The spin costs part of one core for the last 1.5 ms of each
+/// wait, which is the right trade on a desktop and may not be on battery;
+/// nothing else in the frame path changes. Set it per run.
+fn spin_wait() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = match std::env::var("LARP_SPIN_WAIT") {
+            Ok(value) => {
+                let value = value.trim();
+                value != "0"
+                    && !value.eq_ignore_ascii_case("off")
+                    && !value.eq_ignore_ascii_case("false")
+            }
+            Err(_) => true,
+        };
+        if !on {
+            tracing::info!("frame pacing: sleep-only waits (LARP_SPIN_WAIT=0)");
+        }
+        on
+    })
+}
+
 /// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps everything
 /// but the [`SPIN_MARGIN`] tail and spins the rest.
 fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
@@ -53,6 +76,10 @@ fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
 /// represented (a `Duration::MAX` wait) falls back to a plain sleep.
 fn sleep_then_spin(wait: Duration) {
     if wait.is_zero() {
+        return;
+    }
+    if !spin_wait() {
+        std::thread::sleep(wait);
         return;
     }
     let Some(deadline) = Instant::now().checked_add(wait) else {

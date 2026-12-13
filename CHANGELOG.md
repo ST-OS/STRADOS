@@ -19,6 +19,10 @@ The source baseline of the first release is LarpCity commit `4e569df6`
   cap and `LARP_EVEN_PACING` logic are unchanged, and a spin tail is used for
   both the paced wait and its time-out. A poll shorter than a tick still
   sleeps nothing.
+- `LARP_SPIN_WAIT=0` (`off`, `false`) restores a plain sleep, which VODKA does
+  not offer. The spin uses part of one core for the last 1.5 ms of a wait; on
+  battery or a quiet profile that trade may not be wanted, and nothing else in
+  the frame path changes. It also isolates the spin's effect in an A/B run.
 - Tests cover the split points (`0`, `< 1.5 ms`, exactly 1.5 ms, `> 1.5 ms`,
   one 60 Hz interval) and that a zero wait returns at once.
 
@@ -35,6 +39,12 @@ The source baseline of the first release is LarpCity commit `4e569df6`
   copies the result to `dist/STRADOS/bin`. The flag stays in the script, not
   in `.cargo/config.toml`, so an ordinary `cargo build` still runs on older
   CPUs.
+- `tools/ab-run.ps1` runs one session of a chosen `larp.exe` in the same
+  install and archives `play.log` under a label, so a baseline and a candidate
+  see the same settings, cache and launch path.
+- `tools/benchmark-report.ps1` turns those archived logs into median FPS,
+  10th-percentile FPS and p95/p99 frame time, and prints the delta against a
+  baseline.
 
 ### Memory
 
@@ -48,8 +58,8 @@ The source baseline of the first release is LarpCity commit `4e569df6`
 ### Identity
 
 - The log banner and the window caption say **STRADOS**; the binary still
-  identifies its build through LarpCity's `LARP_BUILD` mechanism, so
-  `larp.exe --version`, the log and crash reports agree.
+  identifies its build through LarpCity's `LARP_BUILD` mechanism, so the log,
+  the window caption and crash reports agree.
 - The executable remains `larp.exe`. LarpCity documents the same choice: the
   NVIDIA profile, the packaged-folder check, the launcher scripts and mod
   loaders all look for that name.
