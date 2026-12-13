@@ -14,7 +14,7 @@ PC: a GPU-bound scene stays GPU-bound.
 | OS | Windows 11 Pro, build 26200 |
 | Timer | 1 ms (`timeBeginPeriod(1)`, raised by the runtime) |
 | Baseline | LarpCity `4e569df6`, thin LTO, `target-cpu=x86-64-v3`, 29,920,256 bytes, SHA-256 `93F09386B7CD3559E5F3F87FFE96AFF6BDA6E1C35FF612AA140383A05DEEDD44` |
-| STRADOS | source `38b828d7`, fat LTO, `codegen-units=1`, `target-cpu=x86-64-v3`, 23,433,728 bytes, SHA-256 `C5F41304FC35BD8CCB72447F3E0CF2E5095C608CCF0301DD28966C717471D1DD` |
+| STRADOS | source `27a7dd61`, fat LTO, `codegen-units=1`, `target-cpu=x86-64-v3`, 23,433,728 bytes, SHA-256 `E21F3D63B10AC0FADBC02A8D0FBE1E93668D131F067A5108D11DC0AC25286E76` |
 
 The two binaries differ by the STRADOS source changes and the release profile.
 Both were built on this machine with the same Rust toolchain and the same
@@ -94,7 +94,9 @@ launcher path (`bin\launch.ps1 -SeriesS`), left on the main menu for 75 seconds,
 and closed with `WM_CLOSE`:
 
 - the log header is `STRADOS        build v0.1.0 (STRADOS performance fork of
-  LarpCity), commit 38b828d7d5da`;
+  LarpCity), commit 27a7dd61f4e5`;
+- the matching `bin\shader-replace` folder was read (88 usable, 0 refused) and
+  the two programs the previous package lacked were replaced;
 - `ViceHook.dll` loaded and `Kerosene.asi` was handed to it;
 - the 60 FPS cap held (`60.0 fps, 16.7 ms/frame`), with presents at a median
   16.7 ms and p99 16.8–17.0 ms while the card was 4–5% busy;
@@ -104,6 +106,11 @@ This validates the install, the identity, the mod loader and the pacing path.
 It is a menu, not a gameplay route, so it is not the FPS comparison.
 
 ## Still to measure: in-game A/B
+
+An input-free **menu** A/B (two interleaved pairs, same install, 60 FPS cap)
+put both builds at a 59.8–60.0 FPS median with a p99 present spacing of
+16.9–17.0 ms. The menu is vblank-quantized and only 4–5% GPU-busy, so it
+cannot separate the builds and is not counted as a gameplay result.
 
 The frame-wait test proves the mechanism, not the final frame rate. The
 in-game comparison still needs the same route played on both builds:

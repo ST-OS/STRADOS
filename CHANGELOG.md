@@ -40,7 +40,10 @@ The source baseline of the first release is LarpCity commit `4e569df6`
   optimizer to respect. The build is slower; the binary is the one that runs.
 - `tools/build-strados.ps1` builds with **`target-cpu=x86-64-v3`** (AVX2,
   FMA, BMI2 — Haswell 2013 and Zen 1 and newer), sets `LARP_BUILD`, and
-  copies the result to `dist/STRADOS/bin`. The flag stays in the script, not
+  copies the result and the matching `target\shader-replace` folder to
+  `dist/STRADOS/bin`. The shader folder matters: a package that keeps the
+  previous release's folder is missing the replacements that changed, and
+  those programs fall back to translation. The flag stays in the script, not
   in `.cargo/config.toml`, so an ordinary `cargo build` still runs on older
   CPUs.
 - `tools/ab-run.ps1` runs one session of a chosen `larp.exe` in the same
