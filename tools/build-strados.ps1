@@ -111,6 +111,21 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Copy-Item -LiteralPath $target -Destination (Join-Path $OutDir 'larp.exe') -Force
 
+    # The replacement shaders the build compiled from `shaders\replace\`.
+    # They are matched to this executable; a package that keeps the previous
+    # release's folder loses the two programs that changed or fails the
+    # identity check.
+    $shaderReplace = Join-Path $root 'target\shader-replace'
+    if (Test-Path -LiteralPath $shaderReplace) {
+        $outReplace = Join-Path $OutDir 'shader-replace'
+        New-Item -ItemType Directory -Force -Path $outReplace | Out-Null
+        Get-ChildItem -LiteralPath $shaderReplace |
+            Copy-Item -Destination $outReplace -Recurse -Force
+        Write-Host "Replacement shaders: $outReplace"
+    } else {
+        Write-Warning "target\shader-replace not found; the package needs a shader-replace folder beside larp.exe"
+    }
+
     if ($Diagnostics) {
         Write-Host 'Building larp-diag.exe (release diagnostics, same flags)...'
         cargo build --locked --release -p larp --features diagnostics
