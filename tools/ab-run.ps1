@@ -65,8 +65,13 @@ foreach ($required in @($target, $launch)) {
 }
 
 # A build the loader cannot start fails here, not 30 seconds into a session.
+# The exe prints a D3D12 runtime note to stderr; don't let $ErrorActionPreference='Stop' treat it as fatal.
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 $version = & $Exe --version 2>&1 | Out-String
-if ($LASTEXITCODE -ne 0) {
+$versionExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEap
+if ($versionExit -ne 0) {
     throw "$Exe does not run: $version"
 }
 
