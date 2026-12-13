@@ -305,7 +305,7 @@ The `.bat` launchers from `docs/launchers` run `zip-logs` by themselves when the
 Each run starts its log with which larp it is and what it runs on, so a report can be read without asking:
 
 ```
-larp           build v1.3.0-amd (AMD build), commit 0123456789ab
+STRADOS        build v0.1.0 (STRADOS performance fork of LarpCity), commit 0123456789ab
 exe            larp.exe 41234432 bytes, SHA-256 <64 hex digits>
 os             Windows 10.0 build 26100
 cpu            AMD Ryzen 7 7800X3D 8-Core Processor, 16 logical processors
@@ -313,7 +313,7 @@ memory         32768 MB of RAM; commit limit 40960 MB (RAM and page file)
 launch         --console series-s --execute; LARP_CONTROLS=mnk LARP_DATA_DIR=<path> ...
 ```
 
-- `larp`: the release the program was built as. If it is not the version you meant to install, an older copy is being started.
+- `STRADOS`: the release the program was built as. If it is not the version you meant to install, an older copy is being started.
 - `exe`: compare the SHA-256 with the release's file to rule out a damaged or modified `larp.exe`.
 - `os`: under Wine or Proton it names Wine's version and the host's kernel.
 - `launch`: the options of `larp run` and every `LARP_*` variable set. A variable whose value is a path is listed by name only.
