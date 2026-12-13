@@ -14,7 +14,7 @@ PC: a GPU-bound scene stays GPU-bound.
 | OS | Windows 11 Pro, build 26200 |
 | Timer | 1 ms (`timeBeginPeriod(1)`, raised by the runtime) |
 | Baseline | LarpCity `4e569df6`, thin LTO, `target-cpu=x86-64-v3`, 29,920,256 bytes, SHA-256 `93F09386B7CD3559E5F3F87FFE96AFF6BDA6E1C35FF612AA140383A05DEEDD44` |
-| STRADOS | source `a161624b`, fat LTO, `codegen-units=1`, `target-cpu=x86-64-v3`, 23,433,728 bytes, SHA-256 `5DBCF6D04213E30136F67170CF23EFA1207C9326BAD00DBF4F47EBF5E8519B17` |
+| STRADOS | source `38b828d7`, fat LTO, `codegen-units=1`, `target-cpu=x86-64-v3`, 23,433,728 bytes, SHA-256 `C5F41304FC35BD8CCB72447F3E0CF2E5095C608CCF0301DD28966C717471D1DD` |
 
 The two binaries differ by the STRADOS source changes and the release profile.
 Both were built on this machine with the same Rust toolchain and the same
@@ -61,11 +61,10 @@ and its numbers belong to the machine that ran it.
 | | Baseline | STRADOS | Change |
 |---|---:|---:|---:|
 | `larp.exe` size | 29,920,256 B | 23,433,728 B | -6,486,528 B (-21.7%) |
-| `larp.exe --version`, 20 runs | 20.0 ms mean | 18.9 ms mean | -1.1 ms |
+| `larp.exe --version`, 20 runs | 18.7–20.3 ms | 18.5–19.9 ms | no clear difference |
 
-The smaller binary is fat LTO removing code no reachable path uses. The
-startup difference is small and noisy; it is recorded for completeness, not
-claimed as a feature.
+The smaller binary is fat LTO removing code no reachable path uses. Both
+start in roughly 19–20 ms; startup is not claimed as a win.
 
 ## Offline shader translation
 
@@ -87,6 +86,22 @@ expected: the translator is its own CPU-bound batch, while the release changes
 target the frame path, cross-crate calls in the running title and memory
 pressure during a long session. This result is kept here so the claim is not
 overstated.
+
+## Load-path smoke test
+
+The deployed `E:\STRADOS` install was started with its own `series-s.cmd`
+launcher path (`bin\launch.ps1 -SeriesS`), left on the main menu for 75 seconds,
+and closed with `WM_CLOSE`:
+
+- the log header is `STRADOS        build v0.1.0 (STRADOS performance fork of
+  LarpCity), commit 38b828d7d5da`;
+- `ViceHook.dll` loaded and `Kerosene.asi` was handed to it;
+- the 60 FPS cap held (`60.0 fps, 16.7 ms/frame`), with presents at a median
+  16.7 ms and p99 16.8–17.0 ms while the card was 4–5% busy;
+- the title ended cleanly (`window closed (WM_CLOSE)`, launcher `exit 0`).
+
+This validates the install, the identity, the mod loader and the pacing path.
+It is a menu, not a gameplay route, so it is not the FPS comparison.
 
 ## Still to measure: in-game A/B
 
