@@ -110,7 +110,9 @@ It is a menu, not a gameplay route, so it is not the FPS comparison.
 An input-free **menu** A/B (two interleaved pairs, same install, 60 FPS cap)
 put both builds at a 59.8–60.0 FPS median with a p99 present spacing of
 16.9–17.0 ms. The menu is vblank-quantized and only 4–5% GPU-busy, so it
-cannot separate the builds and is not counted as a gameplay result.
+cannot separate the builds and is not counted as a gameplay result. Those runs
+still used the v1.3.0 replacement folder for both binaries; the final smoke
+test below used the matching one.
 
 The frame-wait test proves the mechanism, not the final frame rate. The
 in-game comparison still needs the same route played on both builds:
