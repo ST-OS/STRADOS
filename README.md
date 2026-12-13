@@ -16,6 +16,11 @@ means it drops into an existing install instead of asking you to migrate one.
 - **Measure a run:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -Log <play.log>`
 - **License:** GPL-3.0-or-later, like LarpCity and the original `larp`.
 
+STRADOS was put together by **ST-OS** (project owner) with **DeepSeek V4.1
+Flash**, the AI engineering agent that wrote the changes, the build and
+benchmark tooling and the documentation in this repository. The full
+attribution is in [CREDITS.md](CREDITS.md).
+
 The rest of this README is LarpCity's documentation, kept intact because the
 setup, folders, controls, environment variables and troubleshooting all still
 apply. Where it says "LarpCity", read "this layer": STRADOS identifies itself
