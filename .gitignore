@@ -1,4 +1,5 @@
 /target
+/dist
 **/*.rs.bk
 
 # Python bytecode from the tool test suites (tools/*/test_*.py)
