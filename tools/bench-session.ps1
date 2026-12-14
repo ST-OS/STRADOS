@@ -58,6 +58,12 @@ run).
 .PARAMETER KeepInstallExe
 Do not copy the candidate over `bin\larp.exe` (run whatever is installed).
 
+.PARAMETER MinGameplay
+The archived log must hold at least this many windows with 5000 draws a frame,
+or the session counts as invalid (exit 2) and the matrix retries it once. A
+menu window draws about 11; a gameplay window in the scripted route draws
+thousands. Pass 0 for a short probe that is not meant to reach the world.
+
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\bench-session.ps1 `
   -Exe D:\Games\STRADOS-baseline\baseline-larp.exe -Label baseline-1
@@ -79,7 +85,8 @@ param(
     [int]$Seconds = 190,
     [switch]$SeriesX,
     [switch]$NoRestore,
-    [switch]$KeepInstallExe
+    [switch]$KeepInstallExe,
+    [int]$MinGameplay = 10
 )
 
 $ErrorActionPreference = 'Stop'
@@ -337,8 +344,19 @@ if (-not $clean) {
 
 $archive = Join-Path $logs "bench-$Label.log"
 $meta = Join-Path $logs "bench-$Label.json"
-if (Test-Path -LiteralPath $play) {
+$archived = Test-Path -LiteralPath $play
+$gameplay = 0
+if ($archived) {
     Copy-Item -LiteralPath $play -Destination $archive -Force
+    # Count the windows that are in the world, not the title or a menu. This is
+    # the guard against a run whose scripted presses landed before the menu
+    # took input: it exits 0 and logs 60 fps, but every window draws about 11.
+    $ansi = [regex]'\x1b\[[0-9;]*[A-Za-z]'
+    $text = $ansi.Replace([System.IO.File]::ReadAllText($archive), '')
+    foreach ($line in ($text -split "`r?`n")) {
+        $m = [regex]::Match($line, '(?<draws>\d+) draws/frame')
+        if ($m.Success -and [int]$m.Groups['draws'].Value -ge 5000) { $gameplay++ }
+    }
     $metaData = [ordered]@{
         label      = $Label
         exe        = $exeHash
@@ -348,14 +366,21 @@ if (Test-Path -LiteralPath $play) {
         elapsed_s  = [math]::Round($elapsed.TotalSeconds, 1)
         requested_s = $Seconds
         clean_exit = $clean
+        gameplay_windows = $gameplay
         log        = $archive
     }
     $metaData | ConvertTo-Json | Set-Content -LiteralPath $meta -Encoding UTF8
-    Write-Host "archived: $archive"
+    Write-Host "archived: $archive ($gameplay gameplay windows)"
 } else {
     Write-Warning "the session wrote no play.log; exit unclean=$(-not $clean) after $($elapsed.ToString('hh\:mm\:ss'))"
 }
 
 $exit = if ($p.HasExited) { $p.ExitCode } else { $null }
 Write-Host ("session: {0:hh\:mm\:ss}, clean {1}, exit {2}" -f $elapsed, $clean, $exit)
-if (-not $clean) { exit 1 } else { exit 0 }
+if (-not $clean) { exit 1 }
+if (-not $archived) { exit 2 }
+if ($gameplay -lt $MinGameplay) {
+    Write-Warning "only $gameplay gameplay windows (need $MinGameplay): the route did not reach the world or the session was too short; this log is not comparable"
+    exit 2
+}
+exit 0

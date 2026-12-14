@@ -13,6 +13,11 @@ Every session restores the same snapshot and uses the same route, settings,
 cache and window. `bench-session.ps1` archives each log as
 `logs\bench-<label>.log`; feed those files to `benchmark-report.ps1`.
 
+A session that never reaches the world (the menu draws about 11 draws a
+frame, so the route's presses were lost) is detected by `bench-session.ps1`
+and run once more under the same label. An invalid log therefore does not
+enter the dataset.
+
 The display and system are kept awake for the duration with
 `SetThreadExecutionState`, and released when the matrix ends.
 
@@ -88,21 +93,34 @@ public static class KeepAwake {
 
 function Invoke-Session {
     param([string]$Name, [string]$Exe)
-    Write-Host ''
-    Write-Host ("=== {0} @ {1:HH:mm:ss} ===" -f $Name, (Get-Date))
-    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $session,
-        '-Exe', $Exe, '-Label', $Name, '-Install', $Install,
-        '-Snapshot', $Snapshot, '-Seconds', $Seconds)
-    # Out-Host keeps the child session's output on the console instead of in
-    # this function's return value, so the caller gets the exit code alone.
-    & powershell @arguments | Out-Host
-    $code = $LASTEXITCODE
-    if ($code -ne 0) { Write-Warning "session ${Name}: exit $code" }
-    if ($Cooldown -gt 0) {
-        Write-Host "cooling down ${Cooldown}s"
-        Start-Sleep -Seconds $Cooldown
+    # Exit 2 means the log reached the end cleanly but never entered the world
+    # (for example the title's startup ran slow and the fixed A presses landed
+    # before the menu took input). That says nothing about the build, so the
+    # session is run once more under the same label and route.
+    $maxAttempts = 2
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        $suffix = if ($attempt -eq 1) { '' } else { " (attempt $attempt)" }
+        Write-Host ''
+        Write-Host ("=== {0}{1} @ {2:HH:mm:ss} ===" -f $Name, $suffix, (Get-Date))
+        $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $session,
+            '-Exe', $Exe, '-Label', $Name, '-Install', $Install,
+            '-Snapshot', $Snapshot, '-Seconds', $Seconds)
+        # Out-Host keeps the child session's output on the console instead of in
+        # this function's return value, so the caller gets the exit code alone.
+        & powershell @arguments | Out-Host
+        $code = $LASTEXITCODE
+        $retry = ($code -eq 2 -and $attempt -lt $maxAttempts)
+        if ($retry) {
+            Write-Warning "session ${Name}: the log shows no gameplay; retrying once"
+        } elseif ($code -ne 0) {
+            Write-Warning "session ${Name}: exit $code"
+        }
+        if ($Cooldown -gt 0) {
+            Write-Host "cooling down ${Cooldown}s"
+            Start-Sleep -Seconds $Cooldown
+        }
+        if (-not $retry) { return $code }
     }
-    return $code
 }
 
 try {
