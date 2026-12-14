@@ -2,9 +2,10 @@
 
 **STRADOS** is a performance fork of **LarpCity** (which is itself a modified
 version of VIctory). It runs an Xbox Series title natively on Windows from
-files you supply, and it exists to be faster than the build it forked: fewer
-late frames, a tighter frame-pacing wait, and a release binary compiled as one
-whole program for AVX2-class CPUs.
+files you supply, and it exists to find out where the build it forked still
+loses time. It carries a tighter frame-pacing wait ported from VODKA, a
+whole-program release build for AVX2-class CPUs and allocator tuning aimed at
+8 GB cards, and it publishes what those changes do and do not measure.
 
 STRADOS keeps LarpCity's compatibility surface on purpose: the executable is
 still `larp.exe`, the folder is still `Larp\`, `settings.ini` and every
@@ -14,8 +15,18 @@ means it drops into an existing install instead of asking you to migrate one.
 - **What changed, and why:** [CHANGELOG.md](CHANGELOG.md)
 - **Measured results:** [docs/measured-results.md](docs/measured-results.md)
 - **Build a release:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-strados.ps1`
-- **Measure a run:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -Log <play.log>`
+- **Run the automated A/B:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\bench-matrix.ps1 -BaselineExe <stock larp.exe> -CandidateExe dist\STRADOS\bin\larp.exe`
+- **Summarise logs:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -Log <play.log> [-MinDraws 5000]` for one log, or `python tools\benchmark_pairs.py <bench-*.log>` for interleaved pairs
 - **License:** GPL-3.0-or-later, like LarpCity and the original `larp`.
+
+**Measured status on the development machine:** the frame wait returns a
+median 1 µs after its deadline instead of 318 µs, and the release binary is
+21.7% smaller. In the in-game A/B (three interleaved pairs on a static spawn
+view, each run restoring the same save and following the same route), FPS and
+prepare time showed no consistent gain: the scene is draw/GPU-bound at 84–87%
+card busy, so the tighter wait does not turn into FPS there. The method, the
+numbers and the reproduction steps are in
+[docs/measured-results.md](docs/measured-results.md).
 
 STRADOS was put together by **ST-OS** (project owner) with an AI engineering
 agent running **DeepSeek V4.1 Flash Free** in **OpenCode**. That agent wrote the

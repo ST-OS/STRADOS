@@ -30,6 +30,20 @@ The source baseline of the first release is LarpCity commit `4e569df6`
   tail a median **1 µs** (p99 2 µs). See
   [docs/measured-results.md](docs/measured-results.md).
 
+### Measured in game
+
+- Three interleaved baseline/STRADOS pairs on a static spawn view, each run
+  restoring the same save and following the same scripted route, found **no
+  consistent FPS or prepare-time gain**. The scene draws 8,000–9,500 draws a
+  frame at about 84–87% card busy, so it is limited by draw/GPU work, not by
+  the frame wait; the microbenchmark above measures the wait primitive, not
+  FPS.
+  Details: [docs/measured-results.md](docs/measured-results.md).
+- The matrix is automated and repeatable: `bench-session.ps1` runs one
+  session, `bench-matrix.ps1` runs warm-ups and interleaved pairs, and
+  `benchmark_pairs.py` prints the steady-window and pair summary. A run that
+  never enters the world is rejected rather than counted.
+
 ### Build
 
 - **Fat LTO** in the release profile instead of thin LTO (VODKA v0.7.0 builds
@@ -49,9 +63,18 @@ The source baseline of the first release is LarpCity commit `4e569df6`
 - `tools/ab-run.ps1` runs one session of a chosen `larp.exe` in the same
   install and archives `play.log` under a label, so a baseline and a candidate
   see the same settings, cache and launch path.
-- `tools/benchmark-report.ps1` turns those archived logs into median FPS,
-  10th-percentile FPS and p95/p99 frame time, and prints the delta against a
-  baseline.
+- `tools/bench-session.ps1` automates one session: it restores the benchmark
+  save and settings snapshot, installs the chosen `larp.exe`, starts it
+  directly with the launcher's environment and a scripted pad route, keeps
+  the game window in the foreground, closes it after a fixed time, and
+  archives the log. A log that never reaches the world is rejected.
+  `tools/bench-matrix.ps1` runs a discarded warm-up per build and interleaved
+  baseline/candidate pairs, so run order is not confounded with the build.
+- `tools/benchmark-report.ps1` turns archived logs into median FPS,
+  10th-percentile FPS, prepare time and p95/p99 frame time, with a draw-count
+  floor to drop menu windows. `tools/benchmark_pairs.py` sums the steady
+  windows (after a 30 s world warm-up) and prints per-pair deltas and the
+  pooled medians.
 - The release binary is **23,433,728 bytes**, 21.7% smaller than the same
   source built with thin LTO (29,920,256 bytes). Offline shader translation
   is unchanged within run-to-run noise; the build changes target the running
