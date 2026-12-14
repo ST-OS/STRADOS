@@ -194,6 +194,63 @@ Write-Host "label:    $Label"
 Write-Host "route:    $Route"
 Write-Host "seconds:  $Seconds"
 
+# The title stops taking pad input while its window is not the foreground one.
+# A session started from a background shell does not always get the foreground
+# by itself, and then every route press is ignored: the log stays on the menu.
+# Find the window by process and title, focus it before the route starts, and
+# take it back if something else steals it.
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class BenchWin {
+    public delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+
+    public static IntPtr Find(uint pid, string titlePart) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) => {
+            if (!IsWindowVisible(h)) return true;
+            uint p;
+            GetWindowThreadProcessId(h, out p);
+            if (p != pid) return true;
+            var text = new StringBuilder(256);
+            GetWindowText(h, text, 256);
+            if (text.ToString().IndexOf(titlePart, StringComparison.OrdinalIgnoreCase) >= 0) {
+                found = h;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    public static void Focus(IntPtr h) {
+        uint pid;
+        uint foreground = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        uint self = GetCurrentThreadId();
+        AttachThreadInput(self, foreground, true);
+        ShowWindow(h, 9);
+        SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0003);
+        BringWindowToTop(h);
+        SetForegroundWindow(h);
+        AttachThreadInput(self, foreground, false);
+    }
+}
+"@
+
 $started = Get-Date
 $p = Start-Process -FilePath $target -ArgumentList $arguments -WorkingDirectory $Install `
     -NoNewWindow -PassThru -RedirectStandardOutput $play -RedirectStandardError "$play.err"
@@ -207,23 +264,43 @@ function Wait-ForGameExit {
     }
 }
 
-Wait-ForGameExit -Process $p -Milliseconds ($Seconds * 1000)
+$hwnd = [IntPtr]::Zero
+$focusLogged = $false
+$nextFocus = 2
+while (-not $p.HasExited) {
+    $elapsed = ((Get-Date) - $started).TotalSeconds
+    if ($elapsed -ge $Seconds) { break }
+    Start-Sleep -Milliseconds 200
+    if ($elapsed -lt $nextFocus) { continue }
+    if ($hwnd -eq [IntPtr]::Zero -or -not [BenchWin]::IsWindow($hwnd)) {
+        $hwnd = [BenchWin]::Find([uint32]$p.Id, 'Americas')
+    }
+    if ($hwnd -ne [IntPtr]::Zero -and [BenchWin]::GetForegroundWindow() -ne $hwnd) {
+        [BenchWin]::Focus($hwnd)
+        if (-not $focusLogged) {
+            Write-Host "focused window $hwnd (foreground $([BenchWin]::GetForegroundWindow()))"
+            $focusLogged = $true
+        }
+    }
+    # The menu presses are 300 ms pulses, so a background window must not miss
+    # them: check once a second, not once every five.
+    $nextFocus = $elapsed + 1
+}
+
 $reached = -not $p.HasExited
 if ($reached) {
-    $p.Refresh()
-    if ($p.MainWindowHandle -ne 0) {
-        Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public static class WinClose {
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-}
-"@
-        [void][WinClose]::PostMessage($p.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
-        Write-Host "posted WM_CLOSE to $($p.MainWindowHandle)"
+    if ($hwnd -ne [IntPtr]::Zero) {
+        [void][BenchWin]::PostMessage($hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+        Write-Host "posted WM_CLOSE to $hwnd"
     } else {
-        [void]$p.CloseMainWindow()
-        Write-Host 'no main window handle; asked the process to close'
+        $p.Refresh()
+        if ($p.MainWindowHandle -ne 0) {
+            [void][BenchWin]::PostMessage($p.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+            Write-Host "posted WM_CLOSE to $($p.MainWindowHandle)"
+        } else {
+            [void]$p.CloseMainWindow()
+            Write-Host 'no main window handle; asked the process to close'
+        }
     }
     Wait-ForGameExit -Process $p -Milliseconds 30000
 }
