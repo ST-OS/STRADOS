@@ -1,19 +1,17 @@
-# STRADOS automated A/B route: camera only.
+# STRADOS automated A/B route: static spawn view.
 #
 # The four A presses take the last save from the title screen into the world.
 # On this machine the world is in at about i50 and the pipelines are warm by
-# about i68, so the route starts at i75. The right stick then sweeps the
-# camera for 40 s and back for 40 s without moving the player, so both builds
-# draw the same view sequence from the same spawn point.
+# about i68. After the presses the route sends no input at all: the player
+# stands still, so every measured window draws the same view and a missed or
+# late stick step cannot move the camera between runs. The save in the
+# snapshot is at the garage, looking at about 9,000 draws a frame.
 #
 # Steps are `i<seconds>s` from the moment the title gets input; see
 # crates/larp-hle/src/modules/gameinput/script.rs. Keep this file and the
-# snapshot together: the route assumes the save in the snapshot.
+# snapshot together: the route assumes the save in the snapshot. The session
+# closes the game at 190 s, about 2 minutes of static gameplay.
 i2s press A 300
 i6s press A 300
 i11s press A 300
 i16s press A 300
-i75s stick r 0.5 0
-i115s stick r 0 0
-i120s stick r -0.5 0
-i160s stick r 0 0
