@@ -22,6 +22,10 @@ A play log to compare every `-Log` against.
 .PARAMETER SkipFirst
 Drop this many leading windows (default 2, for the first frames after load).
 
+.PARAMETER MinDraws
+Drop windows below this many draws a frame. The menu draws about 11; a
+scripted gameplay route draws thousands, so `-MinDraws 1000` keeps gameplay.
+
 .PARAMETER Csv
 Write the per-window table to this CSV path as well.
 
@@ -30,6 +34,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -
 
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 -Baseline baseline.log -Log strados.log
+
+.EXAMPLE
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\benchmark-report.ps1 `
+  -Baseline E:\STRADOS\logs\bench-baseline-1.log `
+  -Log E:\STRADOS\logs\bench-strados-1.log -MinDraws 1000
 #>
 [CmdletBinding()]
 param(
@@ -37,6 +46,7 @@ param(
     [string[]]$Log,
     [string]$Baseline,
     [int]$SkipFirst = 2,
+    [int]$MinDraws = 0,
     [string]$Csv
 )
 
@@ -55,11 +65,12 @@ function Read-Windows([string]$path) {
     $windows = New-Object System.Collections.Generic.List[object]
     $last = $null
     foreach ($line in ($text -split "`r?`n")) {
-        if ($line -match '(?<fps>\d+(?:\.\d+)?) fps,\s*(?<ms>\d+(?:\.\d+)?) ms/frame.*?(?<draws>\d+) draws/frame.*?the card about (?<busy>\d+)% busy') {
+        if ($line -match '(?<fps>\d+(?:\.\d+)?) fps,\s*(?<ms>\d+(?:\.\d+)?) ms/frame \((?<cpu>\d+(?:\.\d+)?) ms preparing.*?(?<draws>\d+) draws/frame.*?the card about (?<busy>\d+)% busy') {
             if ($null -ne $last) { $windows.Add($last) }
             $last = [pscustomobject]@{
                 Fps    = [double]$Matches.fps
                 Ms     = [double]$Matches.ms
+                Cpu    = [double]$Matches.cpu
                 Draws  = [int]$Matches.draws
                 Busy   = [int]$Matches.busy
                 Median = $null
@@ -95,12 +106,13 @@ function Measure-Percentile([double[]]$values, [double]$p) {
 
 function Get-Summary([string]$path) {
     $all = Read-Windows $path
-    $windows = @($all | Select-Object -Skip $SkipFirst)
+    $windows = @($all | Select-Object -Skip $SkipFirst | Where-Object { $_.Draws -ge $MinDraws })
     if ($windows.Count -eq 0) {
-        throw "no frame-time windows in $path (is it a play log?)"
+        throw "no frame-time windows left in $path (draws below $MinDraws?)"
     }
     $fps = [double[]]@($windows | ForEach-Object { $_.Fps })
     $ms = [double[]]@($windows | ForEach-Object { $_.Ms })
+    $cpu = [double[]]@($windows | ForEach-Object { $_.Cpu })
     $p95 = [double[]]@($windows | Where-Object { $null -ne $_.P95 } | ForEach-Object { $_.P95 })
     $p99 = [double[]]@($windows | Where-Object { $null -ne $_.P99 } | ForEach-Object { $_.P99 })
     [pscustomobject]@{
@@ -111,6 +123,7 @@ function Get-Summary([string]$path) {
         LowFps       = [math]::Round((Measure-Percentile $fps 10), 2)
         MinFps       = [math]::Round(($fps | Measure-Object -Minimum).Minimum, 2)
         MedianMs     = [math]::Round((Measure-Median $ms), 2)
+        MedianCpuMs  = [math]::Round((Measure-Median $cpu), 2)
         MedianP95Ms  = [math]::Round((Measure-Median $p95), 2)
         MedianP99Ms  = [math]::Round((Measure-Median $p99), 2)
         MedianDraws  = [math]::Round((Measure-Median ([double[]]@($windows | ForEach-Object { $_.Draws }))), 0)
@@ -124,7 +137,7 @@ foreach ($path in $Log) {
 }
 
 Write-Host ''
-$summaries | Format-Table -AutoSize Log, Windows, MedianFps, MeanFps, LowFps, MinFps, MedianMs, MedianP95Ms, MedianP99Ms, MedianDraws, MedianBusy
+$summaries | Format-Table -AutoSize Log, Windows, MedianFps, MeanFps, LowFps, MinFps, MedianMs, MedianCpuMs, MedianP95Ms, MedianP99Ms, MedianDraws, MedianBusy
 
 if ($Baseline) {
     $base = Get-Summary $Baseline
@@ -133,7 +146,8 @@ if ($Baseline) {
     foreach ($s in $summaries) {
         $fpsDelta = if ($base.MedianFps -gt 0) { ($s.MedianFps - $base.MedianFps) / $base.MedianFps * 100 } else { 0 }
         $msDelta = if ($base.MedianMs -gt 0) { ($s.MedianMs - $base.MedianMs) / $base.MedianMs * 100 } else { 0 }
-        Write-Host ("{0}: {1:+0.0;-0.0;0.0}% median FPS, {2:+0.0;-0.0;0.0}% median frame time" -f $s.Log, $fpsDelta, $msDelta)
+        $cpuDelta = if ($base.MedianCpuMs -gt 0) { ($s.MedianCpuMs - $base.MedianCpuMs) / $base.MedianCpuMs * 100 } else { 0 }
+        Write-Host ("{0}: {1:+0.0;-0.0;0.0}% median FPS, {2:+0.0;-0.0;0.0}% median frame time, {3:+0.0;-0.0;0.0}% median prepare" -f $s.Log, $fpsDelta, $msDelta, $cpuDelta)
     }
 }
 
